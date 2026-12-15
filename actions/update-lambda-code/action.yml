@@ -1,0 +1,66 @@
+name: Update Lambda code
+description: Update a Lambda function from a versioned jar/zip in S3.
+
+inputs:
+  function-name:
+    description: Lambda function name
+    required: true
+  app:
+    description: App name used in the S3 key
+    required: true
+  version:
+    description: Artifact version (must match the published object)
+    required: true
+  bucket-prefix:
+    description: Bucket name prefix
+    required: false
+    default: dpr-artifact-store
+  environment:
+    description: Environment bucket suffix
+    required: true
+  ref-name:
+    description: Git ref (main vs feature selects sandbox prefix)
+    required: true
+  artifact-kind:
+    description: jar or zip/python
+    required: false
+    default: jar
+  jar-prefix:
+    description: Object name prefix; defaults to app
+    required: false
+    default: ''
+  refresh:
+    description: When false, skip both dry-run and real update
+    required: false
+    default: 'true'
+  dry-run-only:
+    description: When true, only run the AWS dry-run call
+    required: false
+    default: 'false'
+
+outputs:
+  s3-key:
+    description: S3 object key used for the update
+    value: ${{ steps.update.outputs.s3-key }}
+  s3-bucket:
+    description: S3 bucket used for the update
+    value: ${{ steps.update.outputs.s3-bucket }}
+
+runs:
+  using: composite
+  steps:
+    - name: Update Lambda function code
+      id: update
+      shell: bash
+      env:
+        FUNCTION_NAME: ${{ inputs.function-name }}
+        APP: ${{ inputs.app }}
+        VERSION: ${{ inputs.version }}
+        BUCKET_PREFIX: ${{ inputs.bucket-prefix }}
+        ENVIRONMENT: ${{ inputs.environment }}
+        REF_NAME: ${{ inputs.ref-name }}
+        ARTIFACT_KIND: ${{ inputs.artifact-kind }}
+        JAR_PREFIX: ${{ inputs.jar-prefix }}
+        REFRESH: ${{ inputs.refresh }}
+        DRY_RUN_ONLY: ${{ inputs.dry-run-only }}
+      run: bash "${{ github.action_path }}/update.sh"

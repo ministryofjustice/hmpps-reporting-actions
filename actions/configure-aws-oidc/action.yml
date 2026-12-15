@@ -1,0 +1,77 @@
+name: Configure AWS OIDC
+description: Assume github_actions_iam_role in a DPR account via GitHub OIDC.
+
+inputs:
+  environment:
+    description: Target environment (development, test, preproduction, production)
+    required: true
+  role-name:
+    description: IAM role name to assume in the target account
+    required: false
+    default: github_actions_iam_role
+  region:
+    description: AWS region
+    required: false
+    default: eu-west-2
+  session-duration:
+    description: Assumed role session duration in seconds
+    required: false
+    default: '7200'
+
+outputs:
+  account-id:
+    description: Resolved AWS account id for the environment
+    value: ${{ steps.map.outputs.account-id }}
+  environment:
+    description: Normalised environment name (bucket suffix)
+    value: ${{ steps.map.outputs.environment }}
+  role-arn:
+    description: Assumed role ARN
+    value: ${{ steps.map.outputs.role-arn }}
+
+runs:
+  using: composite
+  steps:
+    - name: Map environment to account
+      id: map
+      shell: bash
+      env:
+        ENVIRONMENT: ${{ inputs.environment }}
+        ROLE_NAME: ${{ inputs.role-name }}
+      run: |
+        set -euo pipefail
+        case "$ENVIRONMENT" in
+          development|dev)
+            ENV=development
+            ACCOUNT_ID=771283872747
+            ;;
+          test)
+            ENV=test
+            ACCOUNT_ID=203591025782
+            ;;
+          preproduction|preprod)
+            ENV=preproduction
+            ACCOUNT_ID=972272129531
+            ;;
+          production|prod)
+            ENV=production
+            ACCOUNT_ID=004723187462
+            ;;
+          *)
+            echo "::error::Unknown environment '$ENVIRONMENT' (expected development|test|preproduction|production)"
+            exit 1
+            ;;
+        esac
+        ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/${ROLE_NAME}"
+        echo "environment=${ENV}" >> "$GITHUB_OUTPUT"
+        echo "account-id=${ACCOUNT_ID}" >> "$GITHUB_OUTPUT"
+        echo "role-arn=${ROLE_ARN}" >> "$GITHUB_OUTPUT"
+        echo "Resolved ${ENV} → ${ACCOUNT_ID} (${ROLE_ARN})"
+
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@a03048d875bc1a19d3c2e8ce8a68ab5398ad661b # v4.0.2
+      with:
+        role-to-assume: ${{ steps.map.outputs.role-arn }}
+        role-session-name: github-actions-oidc-session
+        role-duration-seconds: ${{ inputs.session-duration }}
+        aws-region: ${{ inputs.region }}

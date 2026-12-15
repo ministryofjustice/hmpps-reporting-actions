@@ -1,0 +1,43 @@
+name: Semtag version
+description: Preview or push the next semtag patch version (nico2sh/semtag).
+
+inputs:
+  mode:
+    description: preview (no push, -o) or tag (push final patch on main)
+    required: true
+  ref-name:
+    description: Current branch / ref name
+    required: true
+  github-token:
+    description: Token with contents write when mode=tag (optional for preview)
+    required: false
+    default: ''
+
+outputs:
+  version:
+    description: Version string without leading v (for -Pversion / artifact names)
+    value: ${{ steps.semtag.outputs.version }}
+  tag:
+    description: Tag as returned by semtag (may include v prefix)
+    value: ${{ steps.semtag.outputs.tag }}
+
+runs:
+  using: composite
+  steps:
+    - name: Configure git identity
+      if: inputs.mode == 'tag'
+      shell: bash
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        if [ -n "${{ inputs.github-token }}" ]; then
+          git remote set-url origin "https://x-access-token:${{ inputs.github-token }}@github.com/${{ github.repository }}.git"
+        fi
+
+    - name: Run semtag
+      id: semtag
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        REF_NAME: ${{ inputs.ref-name }}
+      run: bash "${{ github.action_path }}/semtag.sh"

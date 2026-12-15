@@ -1,0 +1,82 @@
+name: Publish S3 artifacts
+description: Sync Gradle jars, Python zips, or plain files to S3 (with vLatest siblings).
+
+inputs:
+  app:
+    description: Application / project name (S3 path segment)
+    required: true
+  version:
+    description: Artifact version (semtag / release tag.rel)
+    required: true
+  bucket-prefix:
+    description: Bucket name prefix (environment is appended)
+    required: false
+    default: dpr-artifact-store
+  environment:
+    description: Environment suffix for the bucket (development, test, …)
+    required: true
+  source-dir:
+    description: Local directory containing artifacts to sync
+    required: true
+  mode:
+    description: Publish mode — gradle | python | files
+    required: true
+  ref-name:
+    description: Git ref name (main vs feature controls sandbox prefix)
+    required: true
+  path-suffix:
+    description: For mode=files, destination path under the bucket
+    required: false
+    default: ''
+  exclude-app-name:
+    description: For mode=files, omit app name from destination path
+    required: false
+    default: 'false'
+  deploy-script:
+    description: For mode=gradle, create placeholder vLatest.scala if missing
+    required: false
+    default: 'false'
+  sync-delete:
+    description: Pass --delete to aws s3 sync
+    required: false
+    default: 'false'
+  include-pattern:
+    description: Optional aws s3 sync --include pattern (repeat via one pattern)
+    required: false
+    default: ''
+  exclude-pattern:
+    description: Optional aws s3 sync --exclude pattern
+    required: false
+    default: '*'
+  dry-run:
+    description: Log aws commands without executing
+    required: false
+    default: 'false'
+
+outputs:
+  destination:
+    description: S3 destination URI written by the sync
+    value: ${{ steps.publish.outputs.destination }}
+
+runs:
+  using: composite
+  steps:
+    - name: Publish artifacts to S3
+      id: publish
+      shell: bash
+      env:
+        APP: ${{ inputs.app }}
+        VERSION: ${{ inputs.version }}
+        BUCKET_PREFIX: ${{ inputs.bucket-prefix }}
+        ENVIRONMENT: ${{ inputs.environment }}
+        SOURCE_DIR: ${{ inputs.source-dir }}
+        MODE: ${{ inputs.mode }}
+        REF_NAME: ${{ inputs.ref-name }}
+        PATH_SUFFIX: ${{ inputs.path-suffix }}
+        EXCLUDE_APP_NAME: ${{ inputs.exclude-app-name }}
+        DEPLOY_SCRIPT: ${{ inputs.deploy-script }}
+        SYNC_DELETE: ${{ inputs.sync-delete }}
+        INCLUDE_PATTERN: ${{ inputs.include-pattern }}
+        EXCLUDE_PATTERN: ${{ inputs.exclude-pattern }}
+        DRY_RUN: ${{ inputs.dry-run }}
+      run: bash "${{ github.action_path }}/publish.sh"
